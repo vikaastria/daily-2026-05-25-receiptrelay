@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ScopeSnap — Triage vague requests into a tiny MVP</title>
+  <style>
+    :root {
+      --bg: #07111f;
+      --panel: rgba(10, 19, 35, 0.78);
+      --panel-2: rgba(16, 31, 54, 0.92);
+      --text: #eaf2ff;
+      --muted: #9fb2d1;
+      --accent: #7c8cff;
+      --accent-2: #64e2c4;
+      --warn: #ffd166;
+      --danger: #ff8fab;
+      --shadow: 0 20px 80px rgba(0, 0, 0, .35);
+      --border: rgba(255, 255, 255, .08);
+    }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(124,140,255,.24), transparent 35%),
+        radial-gradient(circle at 80% 20%, rgba(100,226,196,.18), transparent 24%),
+        linear-gradient(180deg, #08111d 0%, #091427 45%, #050b14 100%);
+      padding: 28px;
+    }
+    .wrap {
+      width: min(1180px, 100%);
+      margin: 0 auto;
+      display: grid;
+      gap: 20px;
+      grid-template-columns: 1.2fr .8fr;
+    }
+    .hero, .side, .card {
+      background: var(--panel);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      border-radius: 24px;
+    }
+    .hero { padding: 34px; }
+    .side { padding: 18px; display: grid; gap: 14px; align-content: start; }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 8px 14px; border-radius: 999px;
+      background: rgba(124,140,255,.12); color: #cad3ff;
+      font-size: 13px; letter-spacing: .08em; text-transform: uppercase;
+    }
+    h1 {
+      margin: 16px 0 10px;
+      font-size: clamp(2.5rem, 5vw, 4.9rem);
+      line-height: .95;
+      letter-spacing: -0.06em;
+    }
+    p.lead {
+      margin: 0;
+      max-width: 60ch;
+      color: var(--muted);
+      line-height: 1.65;
+      font-size: 1.04rem;
+    }
+    .input-row {
+      display: flex;
+      gap: 12px;
+      margin-top: 24px;
+      flex-wrap: wrap;
+    }
+    textarea {
+      flex: 1;
+      min-width: 280px;
+      min-height: 112px;
+      resize: vertical;
+      border: 1px solid rgba(255,255,255,.10);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 16px 18px;
+      border-radius: 16px;
+      font-size: 1rem;
+      outline: none;
+      line-height: 1.5;
+    }
+    textarea::placeholder { color: #7f90ad; }
+    button {
+      border: 0;
+      border-radius: 16px;
+      padding: 15px 18px;
+      background: linear-gradient(135deg, var(--accent), #4d70ff);
+      color: white;
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(124,140,255,.28);
+      transition: transform .15s ease, opacity .15s ease;
+    }
+    button:hover { transform: translateY(-1px); }
+    button.secondary { background: rgba(255,255,255,.08); box-shadow: none; }
+    button.ghost { background: rgba(100,226,196,.12); box-shadow: none; color: #d7fff4; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-top: 22px;
+    }
+    .stat {
+      padding: 16px;
+      background: rgba(255,255,255,.04);
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,.04);
+    }
+    .stat .label { color: var(--muted); font-size: .82rem; margin-bottom: 7px; }
+    .stat .value { font-size: 1.05rem; font-weight: 700; }
+    .summary-grid {
+      display: grid;
+      gap: 14px;
+      margin-top: 18px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .card {
+      padding: 18px;
+      background: rgba(255,255,255,.04);
+    }
+    .card h3 { margin: 0 0 10px; font-size: 1.05rem; }
+    .small { color: var(--muted); font-size: .95rem; line-height: 1.6; }
+    .list { display: grid; gap: 10px; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 11px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.08);
+      color: #d9e4f6;
+      font-size: .8rem;
+      border: 1px solid rgba(255,255,255,.06);
+    }
+    .pill.must { background: rgba(100,226,196,.14); color: #d8fff5; }
+    .pill.cut { background: rgba(255,137,171,.13); color: #ffd9e5; }
+    .pill.risk { background: rgba(255,209,102,.13); color: #ffecb2; }
+    .history { max-height: 250px; overflow: auto; }
+    .history-item { padding: 10px 0; border-top: 1px dashed rgba(255,255,255,.09); }
+    .history-item:first-child { border-top: 0; padding-top: 0; }
+    .history-item b { display: block; margin-bottom: 3px; }
+    .tagline {
+      display: grid;
+      gap: 6px;
+      margin-top: 20px;
+      color: var(--muted);
+      font-size: .9rem;
+    }
+    .footer {
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: .85rem;
+    }
+    a { color: #9ec2ff; }
+    @media (max-width: 960px) {
+      .wrap { grid-template-columns: 1fr; }
+      .summary-grid, .stats { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      body { padding: 16px; }
+      .hero { padding: 22px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="hero">
+      <div class="eyebrow">ScopeSnap · one-page scope triage</div>
+      <h1>Turn a vague request into a tiny build plan.</h1>
+      <p class="lead">
+        Paste the messy ask from a client, manager, or teammate. ScopeSnap strips the bloat, highlights the must-haves, cuts the distractions, and gives you a practical first move for an MVP.
+      </p>
+
+      <div class="input-row">
+        <textarea id="request" placeholder="e.g. We need a customer portal with login, payment, invoice export, admin dashboard, and maybe a chatbot if time allows..."></textarea>
+        <div style="display:grid; gap:12px; min-width: 210px; align-content:start;">
+          <button id="triage">Triage scope</button>
+          <button id="sample" class="secondary">Load sample request</button>
+          <button id="copy" class="ghost">Copy brief</button>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><div class="label">Scope size</div><div class="value" id="size">Ready</div></div>
+        <div class="stat"><div class="label">MVP focus</div><div class="value" id="focus">Choose one request</div></div>
+        <div class="stat"><div class="label">Confidence</div><div class="value" id="confidence">Waiting for input</div></div>
+      </div>
+
+      <div class="tagline">
+        <div>Use it before kickoff, before estimates, or when a request arrives with too many “and also” items.</div>
+        <div>Designed to reduce overbuilding and keep the first version shippable in one day.</div>
+      </div>
+
+      <div class="footer">Built as a lightweight vanilla MVP for the daily ship stream on <a href="https://daily.verivibe.dev" target="_blank" rel="noreferrer">daily.verivibe.dev</a>.</div>
+    </section>
+
+    <aside class="side">
+      <div class="card">
+        <h3>Must ship first</h3>
+        <div id="must" class="pill-row small">Add a request to see the core slice.</div>
+      </div>
+      <div class="card">
+        <h3>Cut from v1</h3>
+        <div id="cut" class="pill-row small">Non-essential items will land here.</div>
+      </div>
+      <div class="card">
+        <h3>Risks</h3>
+        <div id="risks" class="pill-row small">Scope risks and unknowns show up here.</div>
+      </div>
+      <div class="card">
+        <h3>First 20 minutes</h3>
+        <div id="plan" class="list small">Pick a request and get an action plan.</div>
+      </div>
+      <div class="card">
+        <h3>Recent triage</h3>
+        <div id="history" class="history small">No requests yet.</div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const sampleRequest = `We need a customer portal with login, payment, invoice export, admin dashboard, notifications, and maybe a chatbot if there is time.`;
+
+    const keywordMap = {
+      auth: ['login', 'sign in', 'signup', 'sso', 'password', 'otp', 'auth'],
+      payments: ['payment', 'checkout', 'billing', 'invoice', 'subscription', 'refund'],
+      docs: ['export', 'csv', 'pdf', 'report', 'download'],
+      comms: ['notification', 'email', 'sms', 'chat', 'chatbot', 'whatsapp'],
+      admin: ['admin', 'dashboard', 'roles', 'permission'],
+      data: ['search', 'filter', 'sort', 'analytics', 'metrics'],
+      mobile: ['mobile', 'responsive', 'ios', 'android', 'app'],
+      sync: ['sync', 'offline', 'realtime', 'webhook', 'integration', 'api']
+    };
+
+    const extras = {
+      auth: 'Authentication flow',
+      payments: 'Money flow',
+      docs: 'Export / download',
+      comms: 'Notifications / messaging',
+      admin: 'Admin tools',
+      data: 'Search / reporting',
+      mobile: 'Mobile experience',
+      sync: 'Integrations / sync'
+    };
+
+    const cutCandidates = [
+      'AI assistant',
+      'Complex dashboard',
+      'Multi-role admin panel',
+      'Advanced analytics',
+      'Custom theming',
+      'Realtime sync',
+      'Mobile app',
+      'Bulk import'
+    ];
+
+    const riskKeywords = [
+      ['payment', 'Compliance / edge-case risk'],
+      ['chatbot', 'Likely a scope trap'],
+      ['integration', 'External dependency risk'],
+      ['offline', 'State sync complexity'],
+      ['roles', 'Permission model complexity'],
+      ['export', 'Format / layout ambiguity'],
+      ['admin', 'Admin surface can bloat fast']
+    ];
+
+    const requestEl = document.getElementById('request');
+    const triageBtn = document.getElementById('triage');
+    const sampleBtn = document.getElementById('sample');
+    const copyBtn = document.getElementById('copy');
+    const sizeEl = document.getElementById('size');
+    const focusEl = document.getElementById('focus');
+    const confidenceEl = document.getElementById('confidence');
+    const mustEl = document.getElementById('must');
+    const cutEl = document.getElementById('cut');
+    const risksEl = document.getElementById('risks');
+    const planEl = document.getElementById('plan');
+    const historyEl = document.getElementById('history');
+
+    function pick(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function normalize(text) {
+      return text.toLowerCase().replace(/[^a-z0-9\s]+/g, ' ');
+    }
+
+    function triage(text) {
+      const n = normalize(text);
+      const hits = [];
+      const must = [];
+      const cuts = [];
+      const risks = [];
+
+      Object.entries(keywordMap).forEach(([key, words]) => {
+        if (words.some(word => n.includes(word))) hits.push(key);
+      });
+
+      if (!text.trim()) {
+        return {
+          must: ['Define one user journey', 'Build the smallest working screen', 'Test with one example request'],
+          cuts: ['Everything else until the first version is usable'],
+          risks: ['Blank input means no scope signal yet'],
+          size: 'Tiny',
+          focus: 'One user journey',
+          confidence: 'Low',
+          plan: [
+            '1. Write the exact user outcome in one sentence.',
+            '2. Remove every feature that does not help that outcome.',
+            '3. Sketch the first screen and ship the first interaction.'
+          ]
+        };
+      }
+
+      hits.forEach(key => must.push(extras[key]));
+
+      const requestedThings = [...new Set((text.match(/\b[a-zA-Z]{4,}\b/g) || []).filter(Boolean))];
+      const enoughWords = requestedThings.length;
+      const manyHits = hits.length;
+
+      if (hits.length === 0) {
+        must.push('Clarify the primary user and the one outcome that matters');
+      }
+      if (hits.length < 2) {
+        must.push('Build the simplest end-to-end flow');
+      }
+
+      const cutPool = cutCandidates.filter(item => !n.includes(item.toLowerCase().split(' ')[0]));
+      cuts.push(...cutPool.slice(0, 4 - Math.min(manyHits, 2)));
+      if (n.includes('maybe') || n.includes('if time')) cuts.unshift('Any “nice to have” item mentioned as optional');
+
+      riskKeywords.forEach(([word, label]) => {
+        if (n.includes(word)) risks.push(label);
+      });
+      if (text.includes('and also')) risks.push('Classic scope creep signal');
+      if (text.length > 160) risks.push('Long request: likely too many hidden requirements');
+      if (risks.length === 0) risks.push('No obvious traps, but confirm success criteria');
+
+      const size = hits.length >= 6 || text.length > 220 ? 'Large' : hits.length >= 3 ? 'Medium' : 'Small';
+      const focus = hits[0] ? extras[hits[0]] : pick(['One user journey', 'One core task', 'One repeatable flow']);
+      const confidence = hits.length >= 4 ? 'High' : hits.length >= 2 ? 'Medium' : 'Needs clarity';
+
+      const plan = [
+        '1. Write the acceptance criteria for only the first user flow.',
+        '2. Create a clickable rough version with fake data.',
+        '3. Remove every screen that is not needed for the first demo.'
+      ];
+      if (hits.includes('payments')) plan[1] = '2. Mock the payment step and defer real billing until the flow works.';
+      if (hits.includes('auth')) plan[0] = '1. Define the login state and what happens after sign-in.';
+      if (hits.includes('docs')) plan[2] = '3. Defer export formats; start with one simple download path.';
+
+      return { must, cuts, risks, size, focus, confidence, plan };
+    }
+
+    function render(result, requestText) {
+      sizeEl.textContent = result.size;
+      focusEl.textContent = result.focus;
+      confidenceEl.textContent = result.confidence;
+      mustEl.innerHTML = result.must.map(item => `<span class="pill must">${item}</span>`).join('');
+      cutEl.innerHTML = result.cuts.map(item => `<span class="pill cut">${item}</span>`).join('');
+      risksEl.innerHTML = result.risks.map(item => `<span class="pill risk">${item}</span>`).join('');
+      planEl.innerHTML = result.plan.map(item => `<div>• ${item}</div>`).join('');
+
+      const history = JSON.parse(localStorage.getItem('scopesnap-history') || '[]');
+      history.unshift({ request: requestText.trim().slice(0, 120), size: result.size, focus: result.focus, at: new Date().toLocaleString() });
+      localStorage.setItem('scopesnap-history', JSON.stringify(history.slice(0, 6)));
+      historyEl.innerHTML = history.slice(0, 6).map(item => `
+        <div class="history-item">
+          <b>${item.request || 'Empty request'}</b>
+          <div>${item.size} · ${item.focus}</div>
+          <div style="margin-top:4px;color:#8ca0bf">${item.at}</div>
+        </div>
+      `).join('');
+    }
+
+    function runTriage() {
+      const requestText = requestEl.value;
+      const result = triage(requestText);
+      render(result, requestText || sampleRequest);
+    }
+
+    triageBtn.addEventListener('click', runTriage);
+    sampleBtn.addEventListener('click', () => {
+      requestEl.value = sampleRequest;
+      runTriage();
+    });
+    requestEl.addEventListener('keydown', e => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') runTriage();
+    });
+    copyBtn.addEventListener('click', async () => {
+      const result = triage(requestEl.value || sampleRequest);
+      const brief = [
+        `Scope size: ${result.size}`,
+        `MVP focus: ${result.focus}`,
+        `Must ship first: ${result.must.join(' | ')}`,
+        `Cut from v1: ${result.cuts.join(' | ')}`,
+        `Risks: ${result.risks.join(' | ')}`,
+        `First 20 minutes: ${result.plan.join(' ')}`
+      ].join('\n');
+      try {
+        await navigator.clipboard.writeText(brief);
+        copyBtn.textContent = 'Copied!';
+        setTimeout(() => (copyBtn.textContent = 'Copy brief'), 1200);
+      } catch {
+        copyBtn.textContent = 'Copy blocked';
+        setTimeout(() => (copyBtn.textContent = 'Copy brief'), 1200);
+      }
+    });
+
+    requestEl.value = sampleRequest;
+    runTriage();
+  </script>
+</body>
+</html>
