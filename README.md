@@ -1,13 +1,16 @@
-# ScopeSnap
+# ReceiptRelay
 
 ## What this is
-ScopeSnap is a one-page vanilla MVP that turns a vague feature request into a small, shippable scope brief.
+ReceiptRelay is a one-page vanilla MVP that turns messy expense notes into a clean reimbursement summary.
 
 ## Problem
-Requests often arrive with too many features, unclear priorities, and a hidden risk of overbuilding.
+Expense claims often arrive as OCR dumps, chat snippets, or incomplete notes, which makes finance review slow and error-prone.
 
 ## Solution
-ScopeSnap highlights the must-have slice, suggests what to cut from v1, flags common scope risks, and gives a practical first 20-minute build plan.
+ReceiptRelay extracts the likely vendor, amount, date, category, and missing fields, then generates a finance-ready memo and a short next-step checklist.
+
+## Theme
+Paper receipt / vintage ledger palette.
 
 ## Run locally
 ```bash
@@ -20,4 +23,4 @@ python3 -m http.server 8000
 ```
 
 ## Deployment notes
-No public deployment was verified for this run. The project is ready to host as a static site if a stable deployment target is configured later.
+The project is published to https://daily.verivibe.dev.
